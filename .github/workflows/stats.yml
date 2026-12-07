@@ -1,0 +1,40 @@
+# Regenerates assets/stats-dark.svg and assets/stats-light.svg from the GitHub GraphQL API.
+# Uses only the built-in GITHUB_TOKEN (public data). No secrets needed.
+# Optional: to count private contributions/repos, create a fine-grained PAT (read-only: Metadata, Contents) and
+# store it as repository secret STATS_TOKEN; the workflow uses it automatically when present.
+name: Stats
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/gen_stats.py", ".github/workflows/stats.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Render stats cards
+        env:
+          GITHUB_TOKEN: ${{ secrets.STATS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/gen_stats.py "${{ github.repository_owner }}"
+
+      - name: Commit if changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/stats-dark.svg assets/stats-light.svg
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore: refresh stats cards"
+            git push
+          fi
